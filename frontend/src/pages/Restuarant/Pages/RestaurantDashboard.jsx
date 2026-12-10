@@ -86,6 +86,8 @@ const RestaurantPOS = () => {
   const [showPriceLevelSelect, setShowPriceLevelSelect] = useState(false);
   const [priceLevelData, setPriceLevelData] = useState([]);
   const [selectedPriceLevel, setSelectedPriceLevel] = useState(null);
+  const [pendingBeverageItem, setPendingBeverageItem] = useState(null);
+  const [selectedServing, setSelectedServing] = useState(null);
   const kotDataForEdit = location.state?.kotData;
   const kotFullData = location.state?.order;
   const editBatchNo = location.state?.batchNo;
@@ -914,15 +916,17 @@ const RestaurantPOS = () => {
   const filteredSubcategories = getFilteredSubcategories();
   const menuItems = items || [];
 
-  const addToOrder = (item) => {
+  const addToOrder = (item, serving = null) => {
     console.log("Adding to order:", item);
+    const servingSizeMl = serving?.toQuantity || null;
+    const lineId = `${item._id}:${servingSizeMl || "bottle"}`;
     const existingItem = orderItems.find(
-      (orderItem) => orderItem._id === item._id,
+      (orderItem) => (orderItem.lineId || orderItem._id) === lineId,
     );
     if (existingItem) {
       setOrderItems(
         orderItems.map((orderItem) =>
-          orderItem._id === item._id
+          (orderItem.lineId || orderItem._id) === lineId
             ? {
                 ...orderItem,
                 quantity: orderItem.quantity + 1,
@@ -954,13 +958,32 @@ const RestaurantPOS = () => {
 
       setOrderItems([
         ...orderItems,
-        { ...item, quantity: 1, remainingQty: 1, price: price },
+        { ...item, lineId, servingSizeMl, servingUnit: serving?.fromUnit || null, quantity: 1, remainingQty: 1, price: price },
       ]);
     }
   };
 
+  const handleItemSelect = (item) => {
+    const servings = Array.isArray(item.unitConversions)
+      ? item.unitConversions.filter((row) => row?.toUnit === "MLT" && Number(row?.toQuantity) > 0)
+      : [];
+    if (industry === 9 && item.isBeverage && servings.length) {
+      setPendingBeverageItem(item);
+      setSelectedServing(servings[0]);
+      return;
+    }
+    addToOrder(item);
+  };
+
+  const confirmServing = () => {
+    if (!pendingBeverageItem || !selectedServing) return;
+    addToOrder(pendingBeverageItem, selectedServing);
+    setPendingBeverageItem(null);
+    setSelectedServing(null);
+  };
+
   const removeFromOrder = (itemId) => {
-    setOrderItems(orderItems.filter((item) => item._id !== itemId));
+    setOrderItems(orderItems.filter((item) => (item.lineId || item._id) !== itemId));
   };
 
   const updateQuantity = (itemId, newQuantity) => {
@@ -969,7 +992,7 @@ const RestaurantPOS = () => {
     // else {
     setOrderItems(
       orderItems.map((item) =>
-        item._id === itemId
+        (item.lineId || item._id) === itemId
           ? { ...item, quantity: newQuantity, remainingQty: newQuantity }
           : item,
       ),
@@ -1999,7 +2022,7 @@ const RestaurantPOS = () => {
                             animate={{ opacity: 1, y: 0 }}
                             transition={{ duration: 0.3, delay: index * 0.05 }}
                             className="group relative bg-white/90 backdrop-blur-sm border border-gray-100 rounded-2xl shadow-lg overflow-hidden hover:shadow-2xl hover:border-indigo-200 hover:bg-white transition-all duration-500 cursor-pointer transform hover:scale-105 active:scale-95"
-                            onClick={() => addToOrder(item)}
+                            onClick={() => handleItemSelect(item)}
                           >
                             <div className="p-3 flex flex-col items-center justify-center text-center h-full min-h-[120px] relative">
                               {/* ✅ Always show count badge if count > 0 */}
@@ -2108,13 +2131,13 @@ const RestaurantPOS = () => {
                 <div className="space-y-2">
                   {orderItems.map((item) => (
                     <div
-                      key={item._id}
+                      key={item.lineId || item._id}
                       className="bg-gradient-to-br from-gray-50 to-gray-100 border border-gray-100 rounded-xl p-3 flex justify-between items-start hover:shadow-md transition-all duration-300 relative group"
                     >
                       {/* Close button in top-right corner */}
                       <button
                         className="absolute -top-2 -right-2 w-6 h-6 bg-red-500 hover:bg-red-600 text-white flex items-center justify-center rounded-full shadow-lg hover:scale-110 active:scale-95 transition-all duration-200 z-10"
-                        onClick={() => removeFromOrder(item._id)} // You'll need to implement this function
+                        onClick={() => removeFromOrder(item.lineId || item._id)}
                       >
                         ×
                       </button>
@@ -2123,6 +2146,11 @@ const RestaurantPOS = () => {
                         <h4 className="text-xs font-bold text-gray-800 line-clamp-2 mb-1">
                           {item.product_name}
                         </h4>
+                        {item.servingSizeMl && (
+                          <p className="text-xs font-semibold text-indigo-600 mb-1">
+                            {item.servingUnit === "BTL" ? "Full Bottle" : `${item.servingSizeMl} ml ${item.servingUnit || "PEG"}`}
+                          </p>
+                        )}
 
                         <div className="flex items-center gap-1 mt-0.5">
                           <span className="text-xs text-gray-500">₹</span>
@@ -2133,7 +2161,7 @@ const RestaurantPOS = () => {
                               const newPrice = parseFloat(e.target.value) || 0;
                               setOrderItems(
                                 orderItems.map((orderItem) =>
-                                  orderItem._id === item._id
+                                  (orderItem.lineId || orderItem._id) === (item.lineId || item._id)
                                     ? { ...orderItem, price: newPrice }
                                     : orderItem,
                                 ),
@@ -2157,7 +2185,7 @@ const RestaurantPOS = () => {
                           className="w-6 h-6 bg-gradient-to-r from-red-500 to-pink-500 text-white flex items-center justify-center rounded-full hover:from-red-600 hover:to-pink-600 hover:scale-110 active:scale-95 transition-all duration-200 shadow-lg disabled:opacity-50"
                           onClick={() =>
                             updateQuantity(
-                              item._id,
+                              item.lineId || item._id,
                               Math.max(
                                 0.5,
                                 parseFloat((item.quantity - 0.5).toFixed(2)),
@@ -2181,7 +2209,7 @@ const RestaurantPOS = () => {
                               const val = e.target.value;
                               if (val === "" || /^\d*\.?\d*$/.test(val)) {
                                 updateQuantity(
-                                  item._id,
+                                  item.lineId || item._id,
                                   val === "" ? 0 : parseFloat(val) || 0,
                                 );
                               }
@@ -2189,7 +2217,7 @@ const RestaurantPOS = () => {
                             onBlur={(e) => {
                               const val = parseFloat(e.target.value);
                               updateQuantity(
-                                item._id,
+                                item.lineId || item._id,
                                 Math.max(0.5, isNaN(val) ? 0.5 : val),
                               );
                             }}
@@ -2199,7 +2227,7 @@ const RestaurantPOS = () => {
                         <button
                           className="w-6 h-6 bg-gradient-to-r from-green-500 to-emerald-500 text-white flex items-center justify-center rounded-full hover:from-green-600 hover:to-emerald-600 hover:scale-110 active:scale-95 transition-all duration-200 shadow-lg"
                           onClick={() =>
-                            updateQuantity(item._id, item.quantity + 1)
+                            updateQuantity(item.lineId || item._id, item.quantity + 1)
                           }
                         >
                           <Plus className="w-3 h-3" />
@@ -2318,6 +2346,38 @@ const RestaurantPOS = () => {
             </div>
           </div>
         </div>
+
+        {pendingBeverageItem && (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4">
+            <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <h2 className="text-xl font-bold text-slate-800">Choose Serving Size</h2>
+                  <p className="mt-1 text-sm text-slate-500">{pendingBeverageItem.product_name}</p>
+                </div>
+                <button type="button" onClick={() => setPendingBeverageItem(null)} className="rounded-full p-1 text-slate-500 hover:bg-slate-100"><X className="h-5 w-5" /></button>
+              </div>
+              <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                {pendingBeverageItem.unitConversions
+                  .filter((row) => row?.toUnit === "MLT" && Number(row?.toQuantity) > 0)
+                  .map((serving, index) => (
+                    <button
+                      key={`${serving.fromUnit}-${serving.toQuantity}-${index}`}
+                      type="button"
+                      onClick={() => setSelectedServing(serving)}
+                      className={`rounded-xl border-2 p-3 text-center font-semibold transition ${selectedServing?.toQuantity === serving.toQuantity && selectedServing?.fromUnit === serving.fromUnit ? "border-indigo-600 bg-indigo-600 text-white" : "border-slate-200 text-slate-700 hover:border-indigo-300"}`}
+                    >
+                      {serving.fromUnit === "BTL" ? "Full Bottle" : `${serving.toQuantity} ml`}
+                    </button>
+                  ))}
+              </div>
+              <div className="mt-6 flex justify-end gap-3">
+                <button type="button" onClick={() => setPendingBeverageItem(null)} className="rounded-lg border px-4 py-2 font-semibold text-slate-600">Cancel</button>
+                <button type="button" onClick={confirmServing} className="rounded-lg bg-indigo-600 px-4 py-2 font-semibold text-white hover:bg-indigo-700">Add to Order</button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
       {showFullTableSelection && (
@@ -2717,7 +2777,7 @@ const RestaurantPOS = () => {
             <div className="bg-gray-50 p-3 rounded-lg">
               <div className="space-y-2">
                 {orderItems.map((item) => (
-                  <div key={item._id} className="flex justify-between text-xs">
+                  <div key={item.lineId || item._id} className="flex justify-between text-xs">
                     <span>
                       {item.product_name} x {item.quantity}
                     </span>
