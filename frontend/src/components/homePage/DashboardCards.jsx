@@ -13,6 +13,7 @@ import restaurantImg from "../../assets/images/restaurant.png";
 import Mixologist from "../../assets/images/Mixologist.jpg"
 import api from "@/api/api";
 
+const BAR_APP_URL = import.meta.env.VITE_BAR_APP_URL;
 
 // API function to fetch dashboard counts
 const fetchDashboardCounts = async (cmp_id) => {
@@ -166,7 +167,10 @@ if (organization?.industry === 6) {
     {
       icon: Mixologist,
       subtitle: "Restaurant $ Bar Management",
-      link: "/sUsers/RestaurantDashboard",
+      // The bar POS is a separate application, so it must be opened by URL
+      // instead of through the ERP's React Router.
+      link: BAR_APP_URL,
+      isBarSsoLaunch: true,
     },
   
     {
@@ -229,7 +233,7 @@ else {
       {cards.map((card, index) => (
         <div
           key={index}
-          onClick={() => handleLinkClick(card.link)}
+          onClick={() => handleLinkClick(card.link, card.isBarSsoLaunch)}
           className="flex flex-wrap"
         >
           <div className="w-full cursor-pointer relative">

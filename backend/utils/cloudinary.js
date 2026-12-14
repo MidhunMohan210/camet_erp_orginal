@@ -2,6 +2,7 @@ import { v2 as cloudinary } from "cloudinary";
 
 export const deleteImageFromCloudinary = async (publicId) => {
       console.log("Deleting image with public ID:", publicId);
+      console.log("process.env.CLOUDINARY_CLOUD_NAME",process.env.CLOUDINARY_CLOUD_NAME)
 
   try {
     await cloudinary.uploader.destroy(publicId, {

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
+import api from "@/api/api";
 import { useSidebar } from "../../../layout/Layout";
 import RemoveReduxData from "../../../components/secUsers/RemoveReduxData";
 import DashBoardLayout from "./DashboardLayout";
@@ -65,12 +66,34 @@ function Dashboard() {
     }
   }, 0);
 
-  const handleLinkClick = (to) => {
+  const handleLinkClick = async (to, isBarSsoLaunch = false) => {
     if (org == undefined) {
       toast.error("No company available");
     } else if (org.isApproved === false) {
       toast.error("Company approval pending ");
     } else {
+      if (isBarSsoLaunch) {
+        if (!to) {
+          toast.error("Bar application URL is not configured");
+          return;
+        }
+
+        try {
+          const response = await api.post(
+            "/api/sUsers/bar-sso/launch",
+            { companyId: org._id },
+            { withCredentials: true }
+          );
+          const barLaunchUrl = new URL("/sso", to);
+          barLaunchUrl.searchParams.set("code", response.data.code);
+          window.location.assign(barLaunchUrl.toString());
+        } catch (error) {
+          toast.error(
+            error?.response?.data?.message || "Unable to open the Bar application"
+          );
+        }
+        return;
+      }
       navigate(to, { state: { receiptTotal } });
     }
   };
