@@ -9,6 +9,7 @@ import {toast} from "sonner"
 const TableMaster = () => {
   const [tableNumber, setTableNumber] = useState("");
   const [description,setDescription]=useState("");
+  const [seats, setSeats] = useState("");
   const [loading, setLoading] = useState(false);
   const [tables, setTables] = useState([]);
   const [edit, setEdit] = useState({ enabled: false, id: null });
@@ -45,11 +46,16 @@ const TableMaster = () => {
       return;
     }
 
+    if (seats !== "" && (!Number.isInteger(Number(seats)) || Number(seats) <= 0)) {
+      toast.error("Seats must be a positive integer");
+      return;
+    }
+
     setLoading(true);
     try {
       await api.post(
         `/api/sUsers/Table/${cmp_id}`,
-        { tableNumber: value ,description: desc  },
+        { tableNumber: value, description: desc, seats: seats === "" ? null : Number(seats) },
         
         { withCredentials: true }
       );
@@ -57,6 +63,7 @@ const TableMaster = () => {
       toast.success("Table Added Successfully");
       setTableNumber("");
       setDescription('');
+      setSeats("");
       fetchTables(); // Refresh the list
       
     } catch (error) {
@@ -68,10 +75,11 @@ const TableMaster = () => {
     }
   };
 
-  const handleEdit = (id, currentTableNumber,currentdesc) => {
+  const handleEdit = (id, currentTableNumber,currentdesc,currentSeats) => {
     setEdit({ enabled: true, id });
     setTableNumber(currentTableNumber);
-    setDescription(currentdesc);
+    setDescription(currentdesc ?? "");
+    setSeats(currentSeats ?? "");
   };
 
   const editSubDetails = async (id, value,desc) => {
@@ -80,11 +88,16 @@ const TableMaster = () => {
       return;
     }
 
+    if (seats !== "" && (!Number.isInteger(Number(seats)) || Number(seats) <= 0)) {
+      toast.error("Seats must be a positive integer");
+      return;
+    }
+
     setLoading(true);
     try {
       await api.put(
         `/api/sUsers/updateTable/${id}`,
-        { tableNumber: value ,description: desc  },
+        { tableNumber: value, description: desc, seats: seats === "" ? null : Number(seats) },
       
         { withCredentials: true }
       );
@@ -92,6 +105,7 @@ const TableMaster = () => {
       toast.success("Table Updated Successfully");
       setTableNumber("");
       setDescription('');
+      setSeats("");
       setEdit({ enabled: false, id: null });
       fetchTables(); // Refresh the list
     } catch (error) {
@@ -154,9 +168,9 @@ console.log(tables)
               onKeyDown={(e) => {
                 if (e.key === "Enter") {
                   if (edit?.enabled) {
-                    editSubDetails(edit.id, description);
+                    editSubDetails(edit.id, tableNumber, description);
                   } else {
-                    handleSubmit(description);
+                    handleSubmit(tableNumber, description);
                   }
                 }
               }}
@@ -164,6 +178,28 @@ console.log(tables)
               className="w-4/6 sm:w-2/6 p-1 text-black border border-gray-300 rounded-full mt-3 text-center"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
+            />
+            <label htmlFor="table-seats" className="text-white text-sm mt-3">
+              Seats
+            </label>
+            <input
+              id="table-seats"
+              type="number"
+              min="1"
+              step="1"
+              placeholder="Enter seating capacity (optional)"
+              className="w-4/6 sm:w-2/6 p-1 text-black border border-gray-300 rounded-full mt-1 text-center"
+              value={seats}
+              onChange={(e) => setSeats(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  if (edit?.enabled) {
+                    editSubDetails(edit.id, tableNumber, description);
+                  } else {
+                    handleSubmit(tableNumber, description);
+                  }
+                }
+              }}
             />
             <button
               onClick={
@@ -191,11 +227,14 @@ console.log(tables)
                   >
                     <div className="px-6 text-left text-wrap text-blueGray-700 text-sm font-bold text-gray-500 w-2/3">
                       {el.tableNumber}
+                      <div className="text-xs font-normal mt-1">
+                        Seats: {el.seats ?? "—"} · Occupied seats: {el.occupancy?.occupiedSeats ?? 0}
+                      </div>
                     </div>
                     <div className="flex items-end gap-12 text-xs w-1/3 justify-end">
                       <div className="cursor-pointer text-center flex justify-center">
                         <p
-                          onClick={() => handleEdit(el._id, el.tableNumber,el.description)}
+                          onClick={() => handleEdit(el._id, el.tableNumber,el.description,el.seats)}
                           className="text-blue-500"
                         >
                           <FaEdit size={15} />

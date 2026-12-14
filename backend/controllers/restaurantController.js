@@ -2404,7 +2404,15 @@ export const getSalePrintData = async (req, res) => {
 export const saveTableNumber = async (req, res) => {
   try {
     const { cmp_id } = req.params;
-    const { tableNumber, status, description } = req.body;
+    const { tableNumber, status, description, seats } = req.body;
+
+    if (seats !== undefined && seats !== null && (!Number.isInteger(seats) || seats <= 0)) {
+      return res.status(400).json({
+        success: false,
+        message: "Seats must be a positive integer",
+      });
+    }
+
     let alreadyExists = await Table.findOne({ tableNumber, cmp_id });
 
     if (alreadyExists) {
@@ -2420,6 +2428,7 @@ export const saveTableNumber = async (req, res) => {
       tableNumber,
       description,
       status: status || "available",
+      ...(seats != null && { seats }),
     });
 
     await newTable.save();
@@ -2460,7 +2469,15 @@ export const getTables = async (req, res) => {
 export const updateTable = async (req, res) => {
   try {
     const { id } = req.params;
-    const { tableNumber, description } = req.body;
+    const { tableNumber, description, seats } = req.body;
+
+    if (seats !== undefined && seats !== null && (!Number.isInteger(seats) || seats <= 0)) {
+      return res.status(400).json({
+        success: false,
+        message: "Seats must be a positive integer",
+      });
+    }
+
 
     if (!id) {
       return res
@@ -2482,9 +2499,16 @@ export const updateTable = async (req, res) => {
         .json({ success: false, message: "Table not found" });
     }
 
+    if (seats !== undefined && (seats ?? 0) < (existingTable.occupancy?.occupiedSeats ?? 0)) {
+      return res.status(409).json({
+        success: false,
+        message: "Capacity cannot be less than occupied seats",
+      });
+    }
+
     // Check if the new table number already exists for this company (excluding current table)
     const duplicateTable = await Table.findOne({
-      companyId: existingTable.companyId,
+      cmp_id: existingTable.cmp_id,
       tableNumber: tableNumber.trim(),
       _id: { $ne: id },
     });
@@ -2497,15 +2521,27 @@ export const updateTable = async (req, res) => {
     }
 
     // Update table
-    const updatedTable = await Table.findByIdAndUpdate(
-      id,
+    // Recheck capacity atomically in case occupancy changed after the read.
+    const updatedTable = await Table.findOneAndUpdate(
+      {
+        _id: id,
+        ...(seats !== undefined && { $or: [
+          { "occupancy.occupiedSeats": { $exists: false } },
+          { "occupancy.occupiedSeats": { $lte: seats ?? 0 } },
+        ] }),
+      },
       {
         tableNumber: tableNumber.trim(),
         description: description.trim(),
+        ...(seats !== undefined && (seats === null ? { $unset: { seats: 1 } } : { seats })),
         updatedAt: new Date(),
       },
       { new: true, runValidators: true },
     );
+
+    if (!updatedTable) {
+      return res.status(409).json({ success: false, message: "Table changed; refresh and check occupied seats" });
+    }
 
     res.status(200).json({
       success: true,
@@ -2555,17 +2591,16 @@ export const deleteTable = async (req, res) => {
         .json({ success: false, message: "Table not found" });
     }
 
-    // Optional: Check if table is currently in use (has active orders, reservations, etc.)
-    // const hasActiveOrders = await Order.findOne({ tableId: id, status: 'active' });
-    // if (hasActiveOrders) {
-    //   return res.status(409).json({
-    //     success: false,
-    //     message: "Cannot delete table with active orders"
-    //   });
-    // }
-
-    // Delete table
-    await Table.findByIdAndDelete(id);
+    // Legacy occupancy is also a blocker until modules coordinate physical tables.
+    const deletedTable = await Table.findOneAndDelete({
+      _id: id,
+      status: { $ne: "occupied" },
+      "occupancy.status": { $ne: "occupied" },
+      "occupancy.occupiedSeats": { $not: { $gt: 0 } },
+    });
+    if (!deletedTable) {
+      return res.status(409).json({ success: false, message: "Cannot delete an occupied table; refresh and check its status" });
+    }
 
     res.status(200).json({
       success: true,

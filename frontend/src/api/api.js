@@ -7,7 +7,7 @@ const ENV = import.meta.env.VITE_ENV || "development";
 
 console.log(ENV);
 if (ENV === "development") {
-  baseUrl = "http://localhost:7000/";
+  baseUrl = "http://localhost:5001/";
 } else if (ENV === "erp") {
   baseUrl = "https://erp.camet.in/";
 } else if (ENV === "testing") {
