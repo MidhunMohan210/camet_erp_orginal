@@ -37,6 +37,7 @@ import { cancelDebitNote, createDebitNote, editDebitNote, getDebitNoteDetails } 
 import { transactions, addHsn, getSingleHsn, editHsn, deleteHsn, getOpeningBalances, sendPdfViaEmail } from '../controllers/commonController.js';
 import { authSecondary } from '../middlewares/authSecUsers.js';
 import { secondaryIsBlocked } from '../middlewares/isBlocked.js';
+import { createBarSsoLaunch } from '../controllers/barSsoController.js';
 import { companyAuthentication } from '../middlewares/authCompany.js';
 import { createReceipt, cancelReceipt, editReceipt, getReceiptDetails ,getReceiptsByVoucherSeries } from '../controllers/receiptController.js';
 import { createPayment, cancelPayment, editPayment, getPaymentDetails } from '../controllers/paymentController.js';
@@ -115,6 +116,7 @@ router.post('/resetPassword', resetPassword)
 
 router.post('/logout', authSecondary, secondaryIsBlocked, logout)
 router.get('/getSecUserData', authSecondary, secondaryIsBlocked, getSecUserData)
+router.post('/bar-sso/launch', authSecondary, secondaryIsBlocked, createBarSsoLaunch)
 router.get('/fetchOutstandingTotal/:cmp_id', authSecondary, secondaryIsBlocked, companyAuthentication, fetchOutstandingTotal)
 router.get('/fetchOutstandingDetails/:party_id/:cmp_id', authSecondary, secondaryIsBlocked, companyAuthentication, fetchOutstandingDetails)
 router.post('/confirmCollection', authSecondary, secondaryIsBlocked, confirmCollection)
