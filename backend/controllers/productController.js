@@ -563,6 +563,24 @@ export const deleteProductSubDetails = async (req, res) => {
         return res.status(400).json({ message: "Invalid sub-detail type" });
     }
 
+    // Bar/Food categories share this legacy ERP endpoint. Keep their reference
+    // guard consistent with Bar without changing Hotel or other master behavior.
+    if (Model === Category) {
+      const category = await Category.findOne({ _id: id, cmp_id: orgId });
+      if (category && ["bar", "restaurant"].includes(category.under)) {
+        const [product, subcategory] = await Promise.all([
+          productModel.exists({ cmp_id: orgId, category: id }),
+          Subcategory.exists({ cmp_id: orgId, category_id: id }),
+        ]);
+        if (product || subcategory) {
+          return res.status(409).json({
+            message: "This category is used by products or subcategories.",
+            code: "CATEGORY_IN_USE",
+          });
+        }
+      }
+    }
+
     const deletedItem = await Model.findOneAndDelete({
       _id: id,
       cmp_id: orgId,

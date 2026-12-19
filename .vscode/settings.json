@@ -23,7 +23,7 @@
       "splitTerminals": [
         {
           "name": "Server",
-          "commands": ["cd backend", "npm start"]
+          "commands": [ "nvm use 22 ","cd backend", "npm start"]
         }
       ]
     }

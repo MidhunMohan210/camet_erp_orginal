@@ -20,6 +20,7 @@ const brandSchema = new mongoose.Schema({
 
 const categorySchema = new mongoose.Schema({
   category: { type: String, required: true },
+  image_key: { type: String, default: null },
   under:{type:String},
   category_id: { type: String, required: true, index: true }, // Add index: true here
   under: { type: String},

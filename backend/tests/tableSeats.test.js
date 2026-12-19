@@ -12,19 +12,23 @@ const response = () => ({
 });
 const request = (body) => ({ params: { cmp_id, id }, body });
 
-test("schema keeps legacy tables optional and preserves timestamps and status virtual", () => {
+test("schema defaults seats and preserves timestamps and status virtual", () => {
   const updatedAt = new Date(Date.now() - 25 * 60 * 60 * 1000);
   const table = new Table({ cmp_id, tableNumber: "1", status: "occupied", updatedAt });
   assert.equal(table.validateSync(), undefined);
-  assert.equal(table.seats, undefined);
-  assert.equal(Object.hasOwn(table.toJSON(), "seats"), false);
+  assert.equal(table.seats, 4);
+  assert.equal(table.toJSON().seats, 4);
   assert.equal(Table.schema.options.timestamps, true);
   assert.equal(table.status, "occupied");
   assert.equal(table.toJSON().effectiveStatus, "available");
   table.seats = 4;
   assert.equal(table.validateSync(), undefined);
   assert.equal(table.toJSON().effectiveStatus, "available");
-  for (const seats of [0, -1, 1.5, NaN, Infinity, null]) {
+  for (const seats of [1, 12]) {
+    table.seats = seats;
+    assert.equal(table.validateSync(), undefined);
+  }
+  for (const seats of [0, -1, 1.5, 13, NaN, Infinity, null]) {
     table.seats = seats;
     assert.ok(table.validateSync()?.errors.seats, String(seats));
   }
@@ -32,26 +36,26 @@ test("schema keeps legacy tables optional and preserves timestamps and status vi
 
 test("create and edit reject invalid capacity before accessing the database", async () => {
   for (const controller of [saveTableNumber, updateTable]) {
-    for (const seats of [0, -2, 2.5, "4", "", true, [], {}, Infinity]) {
+    for (const seats of [0, -2, 2.5, 13, "4", "", true, [], {}, Infinity]) {
       const res = response();
       await controller(request({ tableNumber: "1", description: "", seats }), res);
       assert.equal(res.code, 400);
-      assert.equal(res.data.message, "Seats must be a positive integer");
+      assert.equal(res.data.message, "Seats must be a whole number between 1 and 12");
     }
   }
 });
 
-test("create saves and returns seats while legacy and blank capacities stay absent", async (t) => {
+test("create preserves configured seats and defaults omitted or blank capacities", async (t) => {
   t.mock.method(Table, "findOne", async () => null);
   t.mock.method(Table.prototype, "save", async function () {
     assert.equal(this.validateSync(), undefined);
     return this;
   });
-  for (const body of [{ seats: 6 }, {}, { seats: null }]) {
+  for (const body of [{ seats: 1 }, { seats: 6 }, { seats: 12 }, {}, { seats: null }]) {
     const res = response();
     await saveTableNumber(request({ tableNumber: "1", description: "Patio", ...body }), res);
     assert.equal(res.code, 201);
-    assert.equal(res.data.table.seats, body.seats ?? undefined);
+    assert.equal(res.data.table.seats, body.seats ?? 4);
     assert.equal(res.data.table.status, "available");
   }
 });
@@ -70,7 +74,7 @@ test("edit sets, preserves or clears seats without changing status", async (t) =
     else if (Object.hasOwn(update, "seats")) stored.seats = update.seats;
     return stored;
   });
-  for (const [body, expected] of [[{ seats: 8 }, 8], [{}, 8], [{ seats: null }, undefined]]) {
+  for (const [body, expected] of [[{ seats: 12 }, 12], [{}, 12], [{ seats: null }, undefined]]) {
     const res = response();
     await updateTable(request({ tableNumber: "1", description: "Patio", ...body }), res);
     assert.equal(res.code, 200);
@@ -85,14 +89,22 @@ test("edit sets, preserves or clears seats without changing status", async (t) =
 test("fetch returns seating capacity alongside legacy records and existing virtuals", async (t) => {
   t.mock.method(Table, "find", async (filter) => {
     assert.deepEqual(filter, { cmp_id });
-    return [new Table({ cmp_id, tableNumber: "1", seats: 4, status: "available" }),
-      new Table({ cmp_id, tableNumber: "2", status: "available" })];
+    return [
+      Table.hydrate({ cmp_id, tableNumber: "1", seats: 6, status: "available" }),
+      Table.hydrate({ cmp_id, tableNumber: "2", status: "available" }),
+      Table.hydrate({ cmp_id, tableNumber: "3", seats: null, status: "occupied",
+        updatedAt: new Date(Date.now() - 25 * 60 * 60 * 1000),
+        occupancy: { occupiedSeats: 2 } }),
+      Table.hydrate({ cmp_id, tableNumber: "4", seats: 2, status: "available" }),
+    ];
   });
   const res = response();
   await getTables(request({}), res);
   assert.equal(res.code, 200);
   const tables = JSON.parse(JSON.stringify(res.data.tables));
-  assert.equal(tables[0].seats, 4);
-  assert.equal(Object.hasOwn(tables[1], "seats"), false);
+  assert.deepEqual(tables.map((table) => table.seats), [6, 4, 4, 2]);
+  assert.equal(tables[2].status, "occupied");
+  assert.equal(tables[2].effectiveStatus, "available");
+  assert.equal(tables[2].occupancy.occupiedSeats, 2);
   assert.equal(tables[0].effectiveStatus, "available");
 });

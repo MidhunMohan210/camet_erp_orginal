@@ -1,3 +1,4 @@
+import { authTableMaster } from "../middlewares/authTableMaster.js";
 import { createSalesTransaction } from "../controllers/salesTransactionController.js";
 import { getPartyPurchases } from "../controllers/partyPurchasesController.js";
 import { getPartySales } from "../controllers/partySalesController.js";
@@ -413,11 +414,11 @@ router.get('/getAllRoomsWithStatus/:cmp_id', authSecondary, getAllRoomsWithStatu
 router.put("/updateStatus/:id", authSecondary, updateRoomStatus);
 router.get("/getPaymentType/:cmp_id", authSecondary, secondaryIsBlocked, getPaymentType)
 router.get("/getSeriesByVoucherForSaleAndReceipt/:cmp_id", authSecondary, secondaryIsBlocked)
-router.post("/Table/:cmp_id", authSecondary, saveTableNumber)
-router.put('/updateTable/:id', authSecondary, updateTable);
-router.get('/getTable/:cmp_id', authSecondary, getTables);
+router.post("/Table/:cmp_id", authTableMaster, saveTableNumber)
+router.put('/updateTable/:id', authTableMaster, updateTable);
+router.get('/getTable/:cmp_id', authTableMaster, getTables);
 
-router.delete('/deleteTable/:id', authSecondary,deleteTable);
+router.delete('/deleteTable/:id', authTableMaster,deleteTable);
 // router.get("/getSalePrintData/:cmp_id/:saleId",authSecondary,secondaryIsBlocked,getSalePrintData)
 router.get("/getSalePrintData/:cmp_id/:kotId",authSecondary,secondaryIsBlocked,getSalePrintData)
 router.put('/updateTableStatus/:cmp_id/:tableNumber',authSecondary,updateTableStatus )

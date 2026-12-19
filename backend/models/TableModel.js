@@ -20,9 +20,10 @@ const tableSchema = new mongoose.Schema({
   },
   seats: {
     type: Number,
+    default: 4,
     validate: {
-      validator: (value) => value === undefined || (Number.isInteger(value) && value > 0),
-      message: "Seats must be a positive integer",
+      validator: (value) => value === undefined || (Number.isInteger(value) && value > 0 && value <= 12),
+      message: "Seats must be a whole number between 1 and 12",
     },
   },
   occupancy: {

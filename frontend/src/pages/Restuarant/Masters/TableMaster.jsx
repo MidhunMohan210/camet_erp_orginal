@@ -46,8 +46,8 @@ const TableMaster = () => {
       return;
     }
 
-    if (seats !== "" && (!Number.isInteger(Number(seats)) || Number(seats) <= 0)) {
-      toast.error("Seats must be a positive integer");
+    if (seats !== "" && (!Number.isInteger(Number(seats)) || Number(seats) <= 0 || Number(seats) > 12)) {
+      toast.error("Seats must be a whole number between 1 and 12");
       return;
     }
 
@@ -88,8 +88,8 @@ const TableMaster = () => {
       return;
     }
 
-    if (seats !== "" && (!Number.isInteger(Number(seats)) || Number(seats) <= 0)) {
-      toast.error("Seats must be a positive integer");
+    if (seats !== "" && (!Number.isInteger(Number(seats)) || Number(seats) <= 0 || Number(seats) > 12)) {
+      toast.error("Seats must be a whole number between 1 and 12");
       return;
     }
 
@@ -179,16 +179,15 @@ console.log(tables)
               value={description}
               onChange={(e) => setDescription(e.target.value)}
             />
-            <label htmlFor="table-seats" className="text-white text-sm mt-3">
-              Seats
-            </label>
             <input
               id="table-seats"
+              aria-label="Seating capacity"
               type="number"
               min="1"
+              max="12"
               step="1"
-              placeholder="Enter seating capacity (optional)"
-              className="w-4/6 sm:w-2/6 p-1 text-black border border-gray-300 rounded-full mt-1 text-center"
+              placeholder="Seating capacity: 1–12 (optional)"
+              className="w-4/6 sm:w-2/6 p-1 text-black border border-gray-300 rounded-full mt-3 text-center"
               value={seats}
               onChange={(e) => setSeats(e.target.value)}
               onKeyDown={(e) => {
